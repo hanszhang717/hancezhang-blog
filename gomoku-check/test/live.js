@@ -16,9 +16,13 @@ async function run(browser, base, relays) {
     step = '入座'; await H.click('#copy'); const link = await H.inputValue('#link');
     const G = await open(b, link); await head(G, '等对方落子'); await head(H, '轮到你走');
     step = '落子'; await tap(H, 7, 7); await stones(G, 1); const t = Date.now(); await tap(G, 8, 8); await stones(H, 2); const ms = Date.now() - t;
-    step = '一方离线后同步'; await H.close(); await tap(G, 0, 0); await G.close();
-    H = await open(a, link); await stones(H, 2); await tap(H, 7, 8); await H.waitForTimeout(800); await H.close();
+    const up = p => p.waitForFunction(() => !/连接/.test(document.getElementById('sub').textContent), null, { timeout: 25000 });
+    step = '对方离线时落子，对方回来后看到'; await H.close(); await G.close();
+    H = await open(a, link); await stones(H, 2); await up(H); await tap(H, 7, 8); await stones(H, 3); await H.waitForTimeout(2000); await H.close();
     const G2 = await open(b, link); await stones(G2, 3);
+    step = '房主发完链接就离开，朋友照样入座'; await G2.close();
+    const c = await user(), d = await user(); H = await open(c, base); await up(H); await H.click('#copy'); const l2 = await H.inputValue('#link'); await H.waitForTimeout(2000); await H.close();
+    const D = await open(d, l2); await head(D, '等对方落子'); await c.close(); await d.close();
     console.log('通过', relays.join(' + '), `一手约 ${ms} ms`); return true;
   } catch (e) { console.log('失败', relays.join(' + '), '卡在：' + step, String(e.message).split('\n')[0]); return false; }
   finally { await a.close(); await b.close(); }
