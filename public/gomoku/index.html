@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>五子棋</title>
+<meta name="description" content="点开链接就能下的双人五子棋，不用登录。">
+<meta property="og:title" content="来下一局五子棋">
+<meta property="og:description" content="点开就能下，不用登录。">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238f2118'/%3E%3Ccircle cx='12' cy='13' r='7' fill='%23111'/%3E%3Ccircle cx='20' cy='19' r='7' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Ma Shan Zheng";src:url(font.woff2) format("woff2");font-display:swap}
+:root{--red:#8f2118;--deep:#6d150f;--lac:#1e1312;--lac2:#33211e;--wood:#e9c07c;--cream:#fff2df;--mute:#dcbfae;--ink:#20130f;
+  --brush:"Ma Shan Zheng","KaiTi","STKaiti",cursive;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root{--red:#5a140f;--deep:#3d0c09}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:var(--cream);overflow-x:clip;
+  font:16px/1.5 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+.app{min-height:100%;max-width:1240px;margin:auto;padding:12px max(16px,2.5vw) 24px;display:grid;gap:14px 28px;
+  grid-template:"top" auto "seats" auto "board" auto "panel" auto/minmax(0,1fr);align-content:start}
+header{grid-area:top;display:flex;align-items:center;gap:10px;min-height:44px}
+h1{font:400 36px/1 var(--brush);margin:0;margin-inline-end:auto;white-space:nowrap}
+.seg{display:flex;background:var(--deep);border-radius:22px;padding:3px}
+.seg button{min-height:38px;padding:0 14px;border-radius:19px;background:none;color:var(--cream);position:relative}
+.seg button[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+.seg i{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--wood)}
+.seats{grid-area:seats;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seat{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:0 10px;align-items:center;background:var(--lac);border-radius:14px;padding:8px 12px 8px 8px;border:2px solid transparent}
+.seat.on{border-color:var(--wood)}
+.seat svg{grid-row:span 2;width:52px;height:52px;display:block}
+.seat b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:end}
+.seat small{font-size:13px;color:var(--mute);grid-column:2;align-self:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat output{grid-column:3;grid-row:1/span 2;font-size:30px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.boardwrap{grid-area:board;display:grid;place-items:center}
+#board{display:block;width:min(100%,max(300px,calc(100dvh - 385px)));touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;border-radius:8px;outline-offset:4px}
+#board.play{cursor:pointer}
+#board.ptr{outline:none}
+.panel{grid-area:panel;background:var(--lac);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start}
+h2{font:400 32px/1.15 var(--brush);margin:0;text-wrap:balance}
+p{margin:0;color:var(--mute)}
+.link{width:100%;min-height:44px;font:15px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--cream);background:var(--lac2);border:0;border-radius:10px;padding:0 12px;text-overflow:ellipsis}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--lac2);color:var(--cream);cursor:pointer;white-space:nowrap}
+button.main{background:var(--wood);color:var(--ink);font-weight:600}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ask{background:var(--wood);color:var(--ink);border-radius:10px;padding:12px;display:grid;gap:10px;font-weight:600}
+.ask button{background:var(--ink);color:var(--cream)}
+.ask button+button{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.opts{border-top:1px solid var(--lac2);padding-top:12px}
+.opts button[aria-pressed]{background:none;padding:0 10px 0 6px;display:flex;align-items:center;gap:8px;color:var(--mute)}
+.opts button[aria-pressed]::before{content:"";width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--mute)}
+.opts button[aria-pressed=true]::before{background:var(--wood);box-shadow:none}
+.stone.new{animation:drop .16s ease-out}
+@keyframes drop{from{transform:scale(1.35);opacity:.2}}
+.stone{transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:reduce){.stone.new{animation:none}}
+@media(max-width:480px){
+  .seat{grid-template-columns:40px minmax(0,1fr) auto;padding:6px 8px 6px 6px;gap:0 8px}.seat svg{width:40px;height:40px}.seat output{font-size:24px}
+  .seg button{padding:0 11px}h1{font-size:30px}.app{padding-inline:12px}#board{width:100%}}
+@media(min-width:861px){
+  .app{grid-template:"top top" auto "board seats" auto "board panel" 1fr/minmax(0,1fr) 330px}
+  .seats{grid-template-columns:1fr}.boardwrap{align-self:start}
+  #board{width:min(100%,max(420px,calc((100dvh - 108px)*.96)))}.panel{align-self:start}h1{font-size:42px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>五子棋</h1>
+    <div class="seg" role="group" aria-label="对局方式">
+      <button id="mOnline" aria-pressed="true">联机<i id="dot" hidden></i></button>
+      <button id="mLocal" aria-pressed="false">同屏</button>
+    </div>
+  </header>
+
+  <section class="seats" id="seats" aria-label="双方"></section>
+
+  <div class="boardwrap">
+    <svg id="board" viewBox="0 0 640 664" tabindex="0" role="application" aria-label="15 路棋盘，方向键移动，回车落子">
+      <defs>
+        <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d193"/><stop offset="1" stop-color="#dba85f"/></linearGradient>
+        <linearGradient id="ge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9713a"/><stop offset="1" stop-color="#6f431d"/></linearGradient>
+        <radialGradient id="s1" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#77706d"/><stop offset=".35" stop-color="#2a2524"/><stop offset="1" stop-color="#050404"/></radialGradient>
+        <radialGradient id="s2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3efe8"/><stop offset="1" stop-color="#bdb3a6"/></radialGradient>
+        <radialGradient id="bw" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#8d5328"/><stop offset="1" stop-color="#4a2611"/></radialGradient>
+        <clipPath id="cf"><rect width="640" height="640" rx="7"/></clipPath>
+      </defs>
+      <rect y="20" width="640" height="644" rx="8" fill="url(#ge)"/>
+      <rect width="640" height="640" rx="7" fill="url(#gw)"/>
+      <g id="grain" clip-path="url(#cf)" fill="none" stroke="#a8672a"></g>
+      <path d="M7 1.5H633" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+      <g id="grid" stroke="#4a2c12" fill="#4a2c12"></g>
+      <g id="stones"></g><g id="marks" pointer-events="none"></g>
+    </svg>
+  </div>
+
+  <section class="panel" aria-label="对局">
+    <div aria-live="polite" style="display:grid;gap:8px"><h2 id="head">正在连接</h2><p id="sub"></p></div>
+    <input class="link" id="link" readonly aria-label="邀请链接" hidden>
+    <div class="ask" id="askBox" role="alert" hidden><span id="askText"></span><div class="row"><button id="yes">同意</button><button id="no">不同意</button></div></div>
+    <div class="row" id="acts">
+      <button id="send" class="main" hidden>发给朋友</button>
+      <button id="copy" class="main" hidden>复制链接</button>
+      <button id="again" class="main" hidden>再来一局</button>
+      <button id="drop" class="main" hidden>落子</button>
+      <button id="undo" hidden>悔棋</button>
+      <button id="draw" hidden>求和</button>
+      <button id="resign" hidden>认输</button>
+      <button id="swap" hidden>交换黑白</button>
+      <button id="restart" hidden>重新开始</button>
+      <button id="fresh" hidden>新开一间房</button>
+    </div>
+    <div class="row opts">
+      <button id="nums" aria-pressed="false">显示手数</button>
+      <button id="snd" aria-pressed="true">落子声</button>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const N = 15, C = 40, NS = 'http://www.w3.org/2000/svg';
+const AB = 'abcdefghijklmno';
+
+/* ---------- 规则：全是纯函数，棋局 = 一个小对象 ----------
+   s 固定为 1  rev 版本  n 第几局  host/guest 双方 id
+   hb 房主是否执黑  m 棋谱，每手两个字母  e 结果 {w:0和/1黑/2白, y:原因}  sc [房主胜, 对手胜, 和] */
+const code = i => AB[i % N] + AB[i / N | 0];
+const cells = m => { const a = []; for (let k = 0; k < m.length; k += 2) a.push(AB.indexOf(m[k]) + N * AB.indexOf(m[k + 1])); return a; };
+const turn = g => g.m.length / 2 % 2 ? 2 : 1;
+const five = m => {
+  const a = cells(m); if (a.length < 9) return null;
+  const last = a.length - 1, mine = new Set(a.filter((_, k) => k % 2 === last % 2)), x = a[last] % N, y = a[last] / N | 0;
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    const run = [a[last]];
+    for (const d of [1, -1]) for (let k = 1; ; k++) {
+      const X = x + dx * d * k, Y = y + dy * d * k;
+      if (X < 0 || Y < 0 || X >= N || Y >= N || !mine.has(Y * N + X)) break;
+      d > 0 ? run.push(Y * N + X) : run.unshift(Y * N + X);
+    }
+    if (run.length >= 5) return run;
+  }
+  return null;
+};
+const fresh = (host, s = 1) => ({ s, rev: 0, n: 1, host, guest: null, hb: true, m: '', e: null, sc: [0, 0, 0] });
+const bump = (g, o) => ({ ...g, rev: g.rev + 1, ...o });
+const finish = (g, e) => { const sc = [...g.sc]; sc[e.w === 0 ? 2 : (e.w === 1) === g.hb ? 0 : 1]++; return { ...g, e, sc }; };
+const play = (g, i) => {
+  const c = turn(g), h = bump(g, { m: g.m + code(i) });
+  return five(h.m) ? finish(h, { w: c, y: 'five' }) : h.m.length === 2 * N * N ? finish(h, { w: 0, y: 'full' }) : h;
+};
+const takeBack = (g, c) => bump(g, { m: g.m.slice(0, turn(g) === c ? -4 : -2) });
+const canUndo = (g, c) => !g.e && g.m.length / 2 >= (turn(g) === c ? 2 : 1) && (c === 1 || g.m.length >= 4);
+const nextRound = (g, swap) => bump(g, { n: g.n + 1, m: '', e: null, hb: swap ? !g.hb : g.hb });
+const canon = g => [g.host, g.guest, g.hb, g.m, g.e && g.e.w + g.e.y, g.sc].join('|');
+const newer = (a, b) => {
+  for (const [x, y] of [[a.s, b.s], [a.rev, b.rev], [a.e ? 1 : 0, b.e ? 1 : 0], [a.m.length, b.m.length]]) if (x !== y) return x > y;
+  return canon(a) > canon(b);
+};
+/* 别人发来的数据先验一遍，只留认识的字段 */
+const clean = c => {
+  const int = v => Number.isInteger(v) && v >= 0, id = v => typeof v === 'string' && v && v.length < 120;
+  if (!c || typeof c !== 'object' || !int(c.s) || !int(c.rev) || !int(c.n) || !id(c.host) || !(c.guest === null || id(c.guest))) return null;
+  if (typeof c.m !== 'string' || !/^([a-o]{2}){0,225}$/.test(c.m) || !Array.isArray(c.sc) || c.sc.length !== 3 || !c.sc.every(int)) return null;
+  const a = cells(c.m); if (new Set(a).size !== a.length) return null;
+  const e = c.e && [0, 1, 2].includes(c.e.w) && ['five', 'full', 'resign', 'draw'].includes(c.e.y) ? { w: c.e.w, y: c.e.y } : null;
+  return { s: c.s, rev: c.rev, n: c.n, host: c.host, guest: c.guest, hb: !!c.hb, m: c.m, e, sc: [...c.sc] };
+};
+
+/* ---------- 状态 ---------- */
+const KEY = 'gomoku.link.v1', rnd = n => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let s = ''; while (s.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < 224 && s.length < n) s += A[b % 56]; return s; };
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const pid = typeof saved.pid === 'string' ? saved.pid : 'p' + rnd(12), TAB = rnd(8);
+let mode = saved.mode === 'local' ? 'local' : 'online';
+let L = clean(saved.L) || { ...fresh('b'), guest: 'w' };
+let showNums = !!saved.nums, sound = saved.snd !== false;
+const rooms = saved.rooms && typeof saved.rooms === 'object' ? saved.rooms : {};
+
+/* 房间密钥放在链接的 # 后面，不会发给任何服务器。没带密钥 = 我来开房；上次没下完的先接着下 */
+const okSecret = s => /^[A-Za-z0-9]{14}$/.test(s);
+let secret = location.hash.slice(1);
+if (!okSecret(secret)) {
+  const r = rooms[saved.last], g = r && clean(r.G);
+  secret = g && !g.e && (g.guest || g.m) ? saved.last : rnd(14);
+  if (!rooms[secret]) rooms[secret] = { host: true };
+  history.replaceState(null, '', '#' + secret);
+}
+const host = !!(rooms[secret] && rooms[secret].host);
+let G = clean(rooms[secret] && rooms[secret].G) || (host ? fresh(pid) : null);
+let announced = !host || !!(rooms[secret] && rooms[secret].out), settled = false;
+let ask = null, refused = 0, note = '', pick = null, touch = false;
+const peers = new Map();   /* pid -> {id, d 最近一条消息, q 序号, live 在线, seen} */
+
+const store = () => {
+  rooms[secret] = { host, G, out: announced, t: Date.now() };
+  const keep = Object.entries(rooms).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 12);
+  try { localStorage.setItem(KEY, JSON.stringify({ pid, mode, L, nums: showNums, snd: sound, last: secret, rooms: Object.fromEntries(keep) })); } catch {}
+};
+const isHost = () => host;
+const isGuest = () => !host && !!G && G.guest === pid;
+const myColor = () => !G ? 0 : host ? (G.hb ? 1 : 2) : isGuest() ? (G.hb ? 2 : 1) : 0;
+const online = id => !!id && !!peers.get(id) && peers.get(id).live;
+const opp = () => { const p = G && myColor() ? peers.get(host ? G.guest : G.host) : null; return p && p.live ? p : null; };
+const oppAsk = () => {
+  const p = opp(), a = p && p.d.ask;
+  return a && a.rev === G.rev && a.s === G.s && ['undo', 'draw', 'again'].includes(a.k) && a.t !== refused ? a : null;
+};
+
+/* ---------- 中继 ----------
+   三个免费公共 MQTT 中继同时用，坏一两个不影响。每条消息都是完整局面，重复、丢失、乱序都没关系。
+   HiveMQ 和 shiftr.io 会保留最后一条消息，所以一方离线时另一方也能走棋；EMQX 不保留，只管实时。
+   换成自己的中继只改这一行，需要账号就写成 wss://用户:密码@地址。 */
+const RELAYS = window.GOMOKU_RELAYS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://public:public@public.cloud.shiftr.io'];
+const enc = new TextEncoder(), dec = new TextDecoder();
+let key, topic, relays = [];
+async function derive() {
+  const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('gomoku/' + s + '/' + secret)));
+  topic = 'gomoku-link/' + [...(await h('topic')).slice(0, 14)].map(b => b.toString(16).padStart(2, '0')).join('');
+  key = await crypto.subtle.importKey('raw', await h('key'), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function seal(o) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(o))));
+  const out = new Uint8Array(12 + c.length); out.set(iv); out.set(c, 12); return out;
+}
+const unseal = async b => JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12))));
+
+/* 够用就好的 MQTT 3.1.1 客户端：连接、订阅、收发（QoS 0，带保留标记）、心跳 */
+function relay(spec) {
+  const at = new URL(spec), user = decodeURIComponent(at.username), pass = decodeURIComponent(at.password); at.username = at.password = ''; const url = at.href;
+  const me = { ok: false, send, poke }; let ws = null, buf, beat, again, dead, wait = 800;
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (type, body) => { const len = []; let n = body.length; do { const d = n % 128; n = n / 128 | 0; len.push(n ? d | 128 : d); } while (n); const out = new Uint8Array(1 + len.length + body.length); out[0] = type; out.set(len, 1); out.set(body, 1 + len.length); return out; };
+  function send(payload, keep) {
+    if (!me.ok) return; const t = str(topic + '/' + pid), body = new Uint8Array(t.length + payload.length); body.set(t); body.set(payload, t.length);
+    try { ws.send(packet(keep ? 0x31 : 0x30, body)); } catch { drop(); }
+  }
+  function drop() {   /* 不等 close 事件：手机休眠后它可能很久才来 */
+    if (!ws) return; const w = ws; ws = null; w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch {}
+    clearInterval(beat); clearTimeout(dead); const was = me.ok; me.ok = false;
+    again = setTimeout(open, wait); wait = Math.min(wait * 1.8, 15000); if (was) netChanged();
+  }
+  const expect = ms => { clearTimeout(dead); dead = setTimeout(drop, ms); };
+  function open() {
+    clearTimeout(again); buf = new Uint8Array(0);
+    try { ws = new WebSocket(url, 'mqtt'); } catch { again = setTimeout(open, 15000); return; }
+    ws.binaryType = 'arraybuffer'; expect(9000);
+    ws.onopen = () => ws.send(packet(0x10, [...str('MQTT'), 4, user ? 0xC2 : 2, 0, 60, ...str('gmk' + rnd(14)), ...(user ? [...str(user), ...str(pass)] : [])]));
+    ws.onclose = ws.onerror = drop;
+    ws.onmessage = e => {
+      const a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b;
+      if (me.ok) clearTimeout(dead);
+      while (buf.length > 1) {
+        let n = 0, k = 1, more = 1, d; do { if (k >= buf.length) return; d = buf[k++]; n += (d & 127) * more; more *= 128; } while (d & 128 && k < 5);
+        if (buf.length < k + n) return;
+        const head = buf[0], body = buf.slice(k, k + n); buf = buf.slice(k + n);
+        if (head === 0x20) { if (body[1]) return drop(); ws.send(packet(0x82, [0, 1, ...str(topic + '/+'), 0])); }
+        else if (head === 0x90) {
+          if (body[2] === 0x80) return drop();
+          clearTimeout(dead); me.ok = true; wait = 800; beat = setInterval(() => { try { ws.send(packet(0xC0, [])); expect(12000); } catch { drop(); } }, 25000); netChanged();
+        } else if (head >> 4 === 3) { const t = body[0] << 8 | body[1]; heard(body.slice(2 + t), !!(head & 1)); }
+      }
+    };
+  }
+  /* 从后台回来：连着就探一下是不是真活着，没连着就马上重连 */
+  function poke() { if (me.ok) { try { ws.send(packet(0xC0, [])); expect(4000); } catch { drop(); } } else if (!ws) { wait = 800; open(); } }
+  open(); return me;
+}
+
+/* ---------- 同步 ---------- */
+let net = 'boot', slow = false, lostTimer = 0, settleTimer = 0, lastSent = '', lastQ = 0, chain = Promise.resolve(), bye = null;
+function publish(force) {
+  if (!announced || !key) return;
+  const body = { id: pid, tab: TAB, g: myColor() ? G : null, ask, no: refused || null }, j = JSON.stringify(body);
+  if (!force && j === lastSent) return; lastSent = j;
+  chain = chain.then(async () => {
+    const q = Math.max(lastQ + 1, Date.now()); lastQ = q + 1;
+    const now = await seal({ ...body, q }); bye = { b: await seal({ ...body, q: q + 1, bye: 1 }), keep: !!body.g };
+    for (const r of relays) r.send(now, !!body.g);
+  }).catch(() => {});
+}
+function netChanged() {
+  const up = relays.filter(r => r.ok).length; clearTimeout(lostTimer);
+  if (up) {
+    net = 'on'; publish(true);
+    if (!settled) { clearTimeout(settleTimer); settleTimer = setTimeout(() => { settled = true; tick(); }, up === relays.length ? 900 : 3000); }
+  } else if (net === 'on') lostTimer = setTimeout(() => { net = 'lost'; for (const p of peers.values()) p.live = false; render(); }, 2500);
+  render();
+}
+async function heard(bytes, kept) {
+  let o; try { o = await unseal(bytes); } catch { return; }   /* 解不开 = 不是这个房间的人发的 */
+  if (!o || typeof o.id !== 'string' || !Number.isFinite(o.q) || o.tab === TAB) return;
+  const p = peers.get(o.id) || { id: o.id, q: 0, live: false, seen: 0, d: {} };
+  if (o.q < p.q) return; if (o.q === p.q) { if (!kept && !o.bye) p.seen = Date.now(); if (kept || p.live || o.bye) return; }
+  const was = p.live; p.q = o.q; p.d = o; peers.set(o.id, p);
+  if (o.bye) p.live = false; else if (!kept) { p.live = true; p.seen = Date.now(); }
+  if (p.live && !was) { announced = true; publish(true); if (p === opp()) clack(); }
+  tick();
+}
+function setG(g, byMe) {
+  const before = G; G = g;
+  if (ask && (ask.rev !== G.rev || ask.s !== G.s)) ask = null;
+  if (!before || before.m !== G.m) { pick = null; if (before && G.m.length > before.m.length) clack(); }
+  if (byMe) { note = ''; announced = true; }
+  store(); publish(); render();
+}
+function tick() {
+  for (const p of peers.values()) {
+    const c = clean(p.d.g);
+    if (c && (p.id === c.host || p.id === c.guest) && c.host === (host ? pid : G ? G.host : c.host) && (!G || newer(c, G))) setG(c);
+  }
+  /* 点开链接的第一个人自动入座；房主不在线也行。两人同时抢座时，各端按同一规则比较，结果一致 */
+  if (!host && settled && G && !G.guest) setG(bump(G, { guest: pid }), true);
+  const p = opp();
+  if (ask && p && p.d.no === ask.t) { note = { undo: '对方没同意悔棋', draw: '对方没同意和棋', again: '对方暂时不想再下' }[ask.k]; ask = null; }
+  const o = oppAsk();
+  if (host && G.e && ask && ask.k === 'again' && o && o.k === 'again') setG(nextRound(G, true), true);
+  publish(); render();
+}
+async function connect() {
+  if (!window.WebSocket || !crypto.subtle) { net = 'bad'; return render(); }
+  await derive(); relays = RELAYS.map(relay);
+  setTimeout(() => { slow = true; render(); }, 9000);
+  setInterval(() => publish(true), 12000);
+  setInterval(() => { let ch = 0; for (const p of peers.values()) if (p.live && Date.now() - p.seen > 34000) { p.live = false; ch = 1; } if (ch) render(); }, 4000);
+  const wake = () => { if (document.visibilityState === 'visible') { for (const r of relays) r.poke(); publish(true); } };
+  document.addEventListener('visibilitychange', wake); addEventListener('online', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); });
+  addEventListener('pagehide', () => { if (bye) for (const r of relays) r.send(bye.b, bye.keep); });
+}
+
+/* ---------- 棋盘绘制 ---------- */
+const el = (t, a, p) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); p && p.append(n); return n; };
+const xy = i => [C + i % N * C, C + (i / N | 0) * C];
+for (let k = 0; k < 26; k++) {
+  const x = k * 26 - 12 + (k * 37 % 13), b = 10 + k * 53 % 26;
+  el('path', { d: `M${x} -10C${x + b} 160 ${x - b} 330 ${x + b / 2} 480S${x - 6} 600 ${x + 4} 650`, 'stroke-width': 1 + k * 29 % 5, 'stroke-opacity': .09 + (k * 17 % 7) / 60 }, $('grain'));
+}
+for (let k = 0; k < N; k++) {
+  const p = C + k * C, w = k % 14 ? 1.3 : 2.6;
+  el('path', { d: `M${C} ${p}H600M${p} ${C}V600`, 'stroke-width': w, 'stroke-linecap': 'square' }, $('grid'));
+}
+for (const i of [48, 56, 112, 168, 176]) { const [cx, cy] = xy(i); el('circle', { cx, cy, r: 4.6, stroke: 'none' }, $('grid')); }
+
+const drawn = new Map(); let drawnKey = '';
+function drawStones(g) {
+  const a = g ? cells(g.m) : [], key = mode + (g ? g.s + ':' + g.n : ''), jump = key !== drawnKey || a.length - drawn.size > 2; drawnKey = key;
+  const now = new Map(a.map((i, k) => [i, k]));
+  for (const [i, s] of drawn) if (!now.has(i) || s.c !== now.get(i) % 2 + 1) { s.g.remove(); drawn.delete(i); }
+  a.forEach((i, k) => {
+    let s = drawn.get(i); const [cx, cy] = xy(i), c = k % 2 + 1;
+    if (!s) {
+      const q = el('g', { class: jump ? 'stone' : 'stone new' }, $('stones'));
+      el('circle', { cx: cx + 2.5, cy: cy + 4, r: 18, fill: '#3a1c08', 'fill-opacity': .38 }, q);
+      el('circle', { cx, cy, r: 18, fill: `url(#s${c})` }, q);
+      const t = el('text', { x: cx, y: cy + 5.5, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 600, fill: c === 1 ? '#fff' : '#20130f' }, q);
+      drawn.set(i, s = { g: q, t, c });
+    }
+    const label = showNums ? String(k + 1) : ''; if (s.t.textContent !== label) s.t.textContent = label;
+  });
+}
+function drawMarks(g) {
+  const m = $('marks'); m.textContent = ''; if (!g) return;
+  const a = cells(g.m), win = g.e && g.e.y === 'five' && five(g.m);
+  if (win) { const p = xy(win[0]), q = xy(win[win.length - 1]); el('path', { d: `M${p}L${q}`, stroke: '#e0301e', 'stroke-width': 7, 'stroke-linecap': 'round' }, m); }
+  else if (a.length) { const [cx, cy] = xy(a[a.length - 1]); el('circle', showNums ? { cx, cy, r: 15.5, fill: 'none', stroke: '#e0301e', 'stroke-width': 2.6 } : { cx, cy, r: 5.5, fill: '#e0301e' }, m); }
+  if (pick !== null && myTurn() && !a.includes(pick)) {
+    const [cx, cy] = xy(pick);
+    if (touch) el('path', { d: `M${C} ${cy}H600M${cx} ${C}V600`, stroke: '#b3261a', 'stroke-width': 2.4 }, m);
+    el('circle', { cx, cy, r: 18, fill: `url(#s${turn(g)})`, 'fill-opacity': .72, stroke: '#b3261a', 'stroke-width': touch ? 3 : 0 }, m);
+  }
+}
+
+/* ---------- 落子 ---------- */
+const game = () => mode === 'local' ? L : G;
+const myTurn = () => { const g = game(); return !!g && !g.e && (mode === 'local' || turn(g) === myColor()); };
+function put(i) {
+  const g = game(); if (!myTurn() || cells(g.m).includes(i)) return;
+  pick = null;
+  if (mode === 'local') { L = play(L, i); store(); clack(); render(); } else setG(play(G, i), true);
+}
+const at = ev => {
+  const r = $('board').getBoundingClientRect(), k = 640 / r.width;
+  const x = Math.round(((ev.clientX - r.left) * k - C) / C), y = Math.round(((ev.clientY - r.top) * k - C) / C);
+  return x < 0 || y < 0 || x >= N || y >= N ? null : y * N + x;
+};
+const board = $('board');
+board.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; touch = false; const i = at(e); if (i !== pick) { pick = i; drawMarks(game()); } });
+board.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && pick !== null) { pick = null; drawMarks(game()); } });
+let pt = 'mouse'; board.addEventListener('pointerdown', e => { pt = e.pointerType; board.classList.add('ptr'); });
+addEventListener('keydown', () => board.classList.remove('ptr'), true);
+board.addEventListener('click', e => {
+  const i = at(e); if (i === null || !myTurn()) return;
+  if (pt === 'mouse') return put(i);
+  if (cells(game().m).includes(i)) return;
+  touch = true; if (pick === i) put(i); else { pick = i; render(); }   /* 触屏格子小：先选点，再点一次才落 */
+});
+board.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d && e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault(); if (!myTurn()) return;
+  if (!d) { if (pick !== null) put(pick); return; }
+  touch = true; const p = pick === null ? 112 : pick;
+  pick = pick === null ? 112 : Math.min(14, Math.max(0, p % N + d[0])) + N * Math.min(14, Math.max(0, (p / N | 0) + d[1]));
+  render(); board.setAttribute('aria-label', `第 ${pick % N + 1} 列，第 ${(pick / N | 0) + 1} 行`);
+});
+
+let ac = null;
+addEventListener('pointerdown', () => { if (!ac && sound) try { ac = new AudioContext(); } catch {} }, { capture: true });
+function clack() {
+  if (!sound || !ac || ac.state !== 'running') return;
+  const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(1150, t); o.frequency.exponentialRampToValueAtTime(320, t + .05);
+  v.gain.setValueAtTime(.32, t); v.gain.exponentialRampToValueAtTime(.001, t + .09);
+  o.connect(v).connect(ac.destination); o.start(t); o.stop(t + .1);
+}
+
+/* ---------- 界面 ---------- */
+const bowl = c => {
+  const dots = [[20, 20], [31, 18], [26, 28], [36, 28], [17, 30], [28, 37], [37, 37], [21, 38]].map(([x, y]) => `<circle cx="${x + .8}" cy="${y + 1.2}" r="6" fill="#000" fill-opacity=".35"/><circle cx="${x}" cy="${y}" r="6" fill="url(#s${c})"/>`).join('');
+  return `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="26" fill="url(#bw)"/><path d="M6 20A22 22 0 0 1 30 4.500" fill="none" stroke="#d9a066" stroke-width="2" stroke-linecap="round"/><circle cx="27" cy="28" r="19.500" fill="#25120a"/>${dots}</svg>`;
+};
+const seatEls = [0, 1].map(() => { const d = document.createElement('div'); d.className = 'seat'; $('seats').append(d); return d; });
+function drawSeat(d, s) {
+  if (d.dataset.c !== String(s.c)) { d.dataset.c = s.c; d.innerHTML = bowl(s.c) + '<b></b><small></small><output aria-label="胜局"></output>'; }
+  d.classList.toggle('on', s.on);
+  for (const [q, v] of [['b', s.name], ['small', s.sub], ['output', String(s.score)]]) { const n = d.querySelector(q); if (n.textContent !== v) n.textContent = v; }
+}
+const say = (h, s) => { if ($('head').textContent !== h) $('head').textContent = h; if ($('sub').textContent !== s) $('sub').textContent = s; $('sub').hidden = !s; };
+const press = (id, v) => $(id).setAttribute('aria-pressed', v);
+const COL = ['', '黑', '白'], canShare = !!navigator.share && matchMedia('(pointer:coarse)').matches;
+const linkUrl = () => location.origin.replace(/^null$/, 'file://') + location.pathname + '#' + secret;
+let shared = '';
+
+function render() {
+  const g = game(), local = mode === 'local', show = {}, off = {}, me = myColor(), t = g && !g.e ? turn(g) : 0;
+  press('mOnline', !local); press('mLocal', local); press('nums', showNums); press('snd', sound);
+
+  if (local || !g) {
+    [1, 2].forEach((c, k) => drawSeat(seatEls[k], { c, name: COL[c] + '方', sub: local ? (t === c ? '该走了' : c === 1 ? '先手' : '后手') : '等待中', score: local ? L.sc[k] : 0, on: local && t === c }));
+  } else {
+    const hc = g.hb ? 1 : 2;
+    const H = { c: hc, id: g.host, score: g.sc[0], me: host }, Q = { c: 3 - hc, id: g.guest, score: g.sc[1], me: isGuest() };
+    (isGuest() ? [Q, H] : [H, Q]).forEach((s, k) => { const here = s.me || online(s.id); drawSeat(seatEls[k], { ...s, on: t === s.c && !!s.id,
+      name: !s.id ? '空位' : s.me ? '你' : me ? '对方' : COL[s.c] + '方', sub: !s.id ? '等朋友来' : `执${COL[s.c]}，` + (!here ? '不在线' : t === s.c ? '该走了' : '在线') }); });
+  }
+
+  const res = () => ({ five: '五子连珠', full: '棋盘下满了', resign: '认输', draw: '双方同意和棋' }[g.e.y]);
+  const hint = touch && pick !== null && myTurn() ? '再点一次同一个位置，或按「落子」确认' : '';
+  const broken = net === 'lost' ? '连接断开，正在重连。棋局已保存，连上后自动同步' : net === 'boot' ? (slow ? '网络有点慢，还在连接' : '正在连接') : '';
+  if (hint) show.drop = 1;
+  if (local) {
+    if (L.e) { say(L.e.w ? COL[L.e.w] + '方胜' : '和棋', L.e.w ? res() + `，共 ${L.m.length / 2} 手` : res()); show.again = 1; }
+    else { say(`${COL[t]}方走`, hint || (L.m ? `第 ${L.m.length / 2 + 1} 手` : '两个人用这台设备轮流落子，黑先')); show.undo = show.restart = 1; off.undo = off.restart = !L.m; }
+  } else if (net === 'bad') say('这个浏览器不能联机', '请换用 Chrome、Safari 或 Edge 打开；同屏模式仍然可以玩');
+  else if (!g) {
+    if (broken) say('正在连接', slow || net === 'lost' ? broken : '马上就好'); else say(settled ? '等朋友上线' : '正在进入房间', settled ? '对方打开页面后会自动开局，请留着这个页面' : '');
+    show.fresh = settled;
+  } else if (!g.guest) {
+    if (host) {
+      say('把链接发给朋友', hint || shared || (broken ? broken + '，先别关页面' : '点开就能下，不用登录。' + (g.m ? '你已走第一手，等朋友来应' : g.hb ? '你执黑，可以先落一子' : '对方执黑先走')));
+      show.copy = 1; show.send = canShare; show.swap = !g.m; show.undo = !!g.m;
+    } else say('正在入座', '');
+  } else {
+    const here = !!opp();
+    if (!me) { say(g.e ? (g.e.w ? COL[g.e.w] + '方胜' : '和棋') : `${COL[t]}方走`, broken || '两个座位都有人了，你在观战'); show.fresh = 1; }
+    else if (g.e) {
+      say(!g.e.w ? '和棋' : g.e.w === me ? '你赢了' : '你输了', broken || note || (ask && ask.k === 'again' ? '已邀请对方再来一局' : g.e.y === 'resign' ? (g.e.w === me ? '对方认输' : '你认输了') : res() + `，共 ${g.m.length / 2} 手`) + (here ? '' : '。对方不在线'));
+      show.again = show.fresh = 1; off.again = !here || !!(ask && ask.k === 'again');
+    } else {
+      say(t === me ? '轮到你走' : '等对方落子', hint || broken || note || (ask ? { undo: '已请求悔棋，等对方回应', draw: '已提出和棋，等对方回应' }[ask.k] : here ? `你执${COL[me]}，第 ${g.m.length / 2 + 1} 手` : '对方不在线，回来后会看到最新局面'));
+      if (g.m) { show.undo = show.draw = show.resign = 1; off.undo = !here || !!ask || !canUndo(g, me); off.draw = !here || !!ask; }
+      else show.swap = host;
+      show.fresh = !here;
+    }
+  }
+  const o = !local && me ? oppAsk() : null, asking = o && !(o.k === 'again' && ask && ask.k === 'again');
+  $('askBox').hidden = !asking;
+  if (asking) { const s = { undo: '对方想悔棋', draw: '对方提议和棋', again: '对方想再来一局，黑白互换' }[o.k]; if ($('askText').textContent !== s) $('askText').textContent = s; if (o.k === 'again') show.again = 0; }
+
+  $('link').hidden = !show.copy; if (show.copy) $('link').value = linkUrl();
+  $('copy').classList.toggle('main', !canShare);
+  for (const b of $('acts').children) { b.hidden = !show[b.id]; b.disabled = !!off[b.id]; }
+  const mineNow = G && G.guest && !G.e && turn(G) === me;
+  $('dot').hidden = !(local && mineNow);
+  document.title = mineNow && document.hidden ? '轮到你走 - 五子棋' : '五子棋';
+  board.classList.toggle('play', myTurn());
+  drawStones(g); drawMarks(g);
+}
+document.addEventListener('visibilitychange', () => render());
+
+/* 第一次点只变字，三秒内再点才执行 */
+const twice = (id, word, fn, need = () => true) => { const b = $(id), base = b.textContent; let h; b.onclick = () => { if (h || !need()) { clearTimeout(h); h = 0; b.textContent = base; fn(); } else { b.textContent = word; h = setTimeout(() => { h = 0; b.textContent = base; }, 3000); } }; };
+const request = k => { note = ''; ask = { k, rev: G.rev, s: G.s, t: Date.now() }; tick(); };
+const go = s => { store(); history.replaceState(null, '', '#' + s); location.reload(); };
+
+$('mOnline').onclick = () => { mode = 'online'; pick = null; store(); render(); };
+$('mLocal').onclick = () => { mode = 'local'; pick = null; store(); render(); };
+$('nums').onclick = () => { showNums = !showNums; store(); render(); };
+$('snd').onclick = () => { sound = !sound; store(); render(); };
+const openRoom = () => { announced = true; store(); publish(); };
+$('link').onfocus = () => $('link').select();
+$('copy').onclick = async () => {
+  openRoom(); let ok = false;
+  try { await navigator.clipboard.writeText(linkUrl()); ok = true; } catch { $('link').focus(); $('link').select(); try { ok = document.execCommand('copy'); } catch {} }
+  shared = ok ? '已复制，发给朋友就行。对方点开后自动开局' : '没能自动复制，请长按上面的链接手动复制'; render();
+};
+$('send').onclick = async () => {
+  openRoom();
+  try { await navigator.share({ title: '来下一局五子棋', url: linkUrl() }); shared = '已发出，对方点开后自动开局'; render(); } catch (e) { if (e && e.name !== 'AbortError') $('copy').click(); }
+};
+$('drop').onclick = () => { if (pick !== null) put(pick); };
+$('undo').onclick = () => {
+  if (mode === 'local') { L = bump(L, { m: L.m.slice(0, -2) }); store(); render(); }
+  else if (!G.guest) setG(bump(G, { m: '' }), true);
+  else request('undo');
+};
+$('draw').onclick = () => request('draw');
+$('again').onclick = () => { if (mode === 'local') { L = nextRound(L, false); store(); render(); } else request('again'); };
+$('swap').onclick = () => setG(bump(G, { hb: !G.hb }), true);
+twice('resign', '再点一次认输', () => { if (G && !G.e) setG(finish(bump(G, {}), { w: 3 - myColor(), y: 'resign' }), true); });
+twice('restart', '再点一次清空', () => { L = nextRound(L, false); store(); render(); });
+twice('fresh', '再点一次离开', () => { const s = rnd(14); rooms[s] = { host: true, t: Date.now() + 1 }; go(s); }, () => !!myColor() && !G.e);
+$('yes').onclick = () => {
+  const o = oppAsk(); if (!o) return;
+  if (o.k === 'undo') { const c = 3 - myColor(); if (canUndo(G, c)) setG(takeBack(G, c), true); }
+  else if (o.k === 'draw') { if (!G.e) setG(finish(bump(G, {}), { w: 0, y: 'draw' }), true); }
+  else request('again');
+};
+$('no').onclick = () => { const o = oppAsk(); if (o) { refused = o.t; publish(); render(); } };
+/* 在同一个标签页里粘贴了别的房间链接 */
+addEventListener('hashchange', () => { const s = location.hash.slice(1); if (okSecret(s) && s !== secret) location.reload(); });
+
+store(); render(); connect().catch(() => { net = 'bad'; render(); });
+}
+</script>
+</body>
+</html>
