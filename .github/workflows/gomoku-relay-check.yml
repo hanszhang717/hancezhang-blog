@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: 22
       - run: cd gomoku-check && npm init -y >/dev/null && npm i --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium-headless-shell
-      - run: cd gomoku-check && node test/live.js
+      - run: cd gomoku-check && SITE=https://www.hancezhang.blog/gomoku/ node test/live.js
