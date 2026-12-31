@@ -11,11 +11,12 @@ async function run(browser, base, relays) {
   const open = async (c, u) => { const p = await c.newPage(); await p.goto(u); return p; };
   const user = async () => { const c = await browser.newContext({ viewport: { width: 1100, height: 800 } }); await c.addInitScript(r => { window.GOMOKU_RELAYS = r; }, relays); return c; };
   const a = await user(), b = await user(); let step = '连接';
+  let live = false; const name = relays.map(u => new URL(u).hostname).join(' + ');
   try {
     let H = await open(a, base); await H.waitForFunction(() => !/连接/.test(document.getElementById('sub').textContent), null, { timeout: 25000 });
     step = '入座'; await H.click('#copy'); const link = await H.inputValue('#link');
     const G = await open(b, link); await head(G, '等对方落子'); await head(H, '轮到你走');
-    step = '落子'; await tap(H, 7, 7); await stones(G, 1); const t = Date.now(); await tap(G, 8, 8); await stones(H, 2); const ms = Date.now() - t;
+    step = '落子'; await tap(H, 7, 7); await stones(G, 1); const t = Date.now(); await tap(G, 8, 8); await stones(H, 2); const ms = Date.now() - t; live = true; console.log('实时通过', name, `一手约 ${ms} ms`);
     const up = p => p.waitForFunction(() => !/连接/.test(document.getElementById('sub').textContent), null, { timeout: 25000 });
     step = '对方离线时落子，对方回来后看到'; await H.close(); await G.close();
     H = await open(a, link); await stones(H, 2); await up(H); await tap(H, 7, 8); await stones(H, 3); await H.waitForTimeout(2000); await H.close();
@@ -23,8 +24,8 @@ async function run(browser, base, relays) {
     step = '房主发完链接就离开，朋友照样入座'; await G2.close();
     const c = await user(), d = await user(); H = await open(c, base); await up(H); await H.click('#copy'); const l2 = await H.inputValue('#link'); await H.waitForTimeout(2000); await H.close();
     const D = await open(d, l2); await head(D, '等对方落子'); await c.close(); await d.close();
-    console.log('通过', relays.join(' + '), `一手约 ${ms} ms`); return true;
-  } catch (e) { console.log('失败', relays.join(' + '), '卡在：' + step, String(e.message).split('\n')[0]); return false; }
+    console.log('离线通过', name); return { live, away: true };
+  } catch (e) { console.log(live ? '离线不支持' : '失败', name, '卡在：' + step); return { live, away: false }; }
   finally { await a.close(); await b.close(); }
 }
 (async () => {
@@ -32,5 +33,5 @@ async function run(browser, base, relays) {
   await new Promise(r => s.listen(0, r));
   const base = process.env.SITE || `http://localhost:${s.address().port}/`, browser = await chromium.launch();
   const res = await Promise.all([...all.map(u => [u]), ...(all.length > 1 ? [all] : [])].map(r => run(browser, base, r)));
-  await browser.close(); process.exit(res.every(Boolean) ? 0 : 1);
+  await browser.close(); process.exit(res.every(r => r.live) && res[res.length - 1].away ? 0 : 1);   // 每个中继都要能实时对局，合在一起要支持离线
 })();

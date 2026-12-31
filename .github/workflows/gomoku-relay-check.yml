@@ -13,4 +13,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cd gomoku-check && npm init -y >/dev/null && npm i --no-save --no-audit --no-fund mqtt@5 && node test/probe.js
+      - run: cd gomoku-check && npm init -y >/dev/null && npm i --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium-headless-shell
+      - run: cd gomoku-check && node test/live.js
