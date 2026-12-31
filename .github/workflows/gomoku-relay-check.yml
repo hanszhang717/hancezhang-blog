@@ -1,0 +1,22 @@
+name: gomoku relay check
+on:
+  push:
+    branches: [claude/gomoku-relay-check]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd gomoku-check && npm init -y >/dev/null && npm i --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium-headless-shell
+      - name: chosen relays
+        run: cd gomoku-check && node test/live.js
+      - name: spare relay
+        if: always()
+        continue-on-error: true
+        run: cd gomoku-check && RELAYS=wss://test.mosquitto.org:8081/mqtt node test/live.js
