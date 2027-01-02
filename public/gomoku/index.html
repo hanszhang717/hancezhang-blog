@@ -30,10 +30,14 @@ h1{font:400 36px/1 var(--brush);margin:0;margin-inline-end:auto;white-space:nowr
 .seg i{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--wood)}
 .seats{grid-area:seats;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seat{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:0 10px;align-items:center;background:var(--lac);border-radius:14px;padding:8px 12px 8px 8px;border:2px solid transparent}
-.seat.on{border-color:var(--wood)}
+.seat{position:relative;overflow:hidden}.seat.on{border-color:var(--wood)}
+.bar{position:absolute;inset:auto 0 0;height:4px;background:var(--wood);transform-origin:left;transition:transform .25s linear;visibility:hidden}.timed .bar{visibility:visible}
+.seat.timed small{font-size:16px;font-weight:600;color:var(--wood);font-variant-numeric:tabular-nums}
+.seat.low{background:#c4281a;border-color:#fff}.seat.low small{color:#fff}.seat.low .bar{background:#fff}
+#zoom{display:none}
 .seat svg{grid-row:span 2;width:52px;height:52px;display:block}
 .seat b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:end}
-.seat small{font-size:13px;color:var(--mute);grid-column:2;align-self:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat small{font-size:13px;line-height:20px;height:20px;color:var(--mute);grid-column:2;align-self:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat output{grid-column:3;grid-row:1/span 2;font-size:30px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
 .seat button{grid-column:3;grid-row:1/span 2;min-height:40px;padding:0 14px}
 .boardwrap{grid-area:board;display:grid;place-items:center}
@@ -63,8 +67,14 @@ button:disabled{opacity:.45;cursor:default}
 @media(prefers-reduced-motion:reduce){.stone.new{animation:none}}
 @media(max-width:600px){
   .app{padding-inline:12px;gap:8px}.boardwrap{margin-inline:-12px}#board{width:100%;border-radius:0}
-  header{min-height:40px}h1{font-size:28px}.seg button{padding:0 11px;min-height:34px}
+  header{min-height:40px;gap:8px}h1{font-size:28px}.seg button{padding:0 11px;min-height:34px}
   .seat{grid-template-columns:34px minmax(0,1fr) auto;padding:4px 10px 4px 5px;gap:0 8px;line-height:1.3}.seat svg{width:34px;height:34px}.seat output{font-size:22px}.seat button{padding:0 12px}}
+@media(max-width:600px) and (orientation:portrait){
+  #zoom:not([hidden]){display:block;min-height:36px;padding:0 12px;border-radius:18px;background:var(--deep)}
+  .boardwrap{display:block;place-items:start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.boardwrap::-webkit-scrollbar{display:none}
+  .zoom #board{width:clamp(100vw,calc((100dvh - 172px)*.971),170vw)}
+  .panel{padding:10px 14px 16px;gap:10px}h2{font-size:27px}
+  .ask{position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 24px #0009}}
 /* 横屏：棋盘独占左边整个高度，标题和按钮都放右边 */
 @media(min-aspect-ratio:6/5) and (min-width:640px){
   .app{grid-template:"board top" auto "board seats" auto "board panel" 1fr/minmax(0,1fr) clamp(250px,24vw,320px);padding-block:10px}
@@ -73,9 +83,10 @@ button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <header>
     <h1>五子棋</h1>
+    <button id="zoom" hidden>看全盘</button>
     <div class="seg" role="group" aria-label="对局方式">
       <button id="mOnline" aria-pressed="true">联机<i id="dot" hidden></i></button>
       <button id="mLocal" aria-pressed="false">同屏</button>
@@ -84,7 +95,7 @@ button:disabled{opacity:.45;cursor:default}
 
   <section class="seats" id="seats" aria-label="双方"></section>
 
-  <div class="boardwrap">
+  <div class="boardwrap" id="wrap">
     <svg id="board" viewBox="16 16 608 626" tabindex="0" role="application" aria-label="15 路棋盘，方向键移动，回车落子">
       <defs>
         <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d193"/><stop offset="1" stop-color="#dba85f"/></linearGradient>
@@ -173,7 +184,7 @@ const clean = c => {
   if (!c || typeof c !== 'object' || !int(c.s) || !int(c.rev) || !int(c.n) || !id(c.host) || !(c.guest === null || id(c.guest))) return null;
   if (typeof c.m !== 'string' || !/^([a-o]{2}){0,225}$/.test(c.m) || !Array.isArray(c.sc) || c.sc.length !== 3 || !c.sc.every(int)) return null;
   const a = cells(c.m); if (new Set(a).size !== a.length) return null;
-  const e = c.e && [0, 1, 2].includes(c.e.w) && ['five', 'full', 'resign', 'draw'].includes(c.e.y) ? { w: c.e.w, y: c.e.y } : null;
+  const e = c.e && [0, 1, 2].includes(c.e.w) && ['five', 'full', 'resign', 'draw', 'time'].includes(c.e.y) ? { w: c.e.w, y: c.e.y } : null;
   return { s: c.s, rev: c.rev, n: c.n, host: c.host, guest: c.guest, hb: !!c.hb, m: c.m, e, sc: [...c.sc] };
 };
 
@@ -183,7 +194,7 @@ let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } cat
 const pid = typeof saved.pid === 'string' ? saved.pid : 'p' + rnd(12), TAB = rnd(8);
 let mode = saved.mode === 'local' ? 'local' : 'online';
 let L = clean(saved.L) || { ...fresh('b'), guest: 'w' };
-let showNums = !!saved.nums, sound = saved.snd !== false;
+let showNums = !!saved.nums, sound = saved.snd !== false, zoom = saved.zoom !== false;
 const rooms = saved.rooms && typeof saved.rooms === 'object' ? saved.rooms : {};
 
 /* 房间密钥放在链接的 # 后面，不会发给任何服务器。没带密钥 = 我来开房；上次没下完的先接着下 */
@@ -201,10 +212,40 @@ let announced = !host || !!(rooms[secret] && rooms[secret].out), settled = false
 let ask = null, refused = 0, note = '', pick = null, touch = false;
 const peers = new Map();   /* pid -> {id, d 最近一条消息, q 序号, live 在线, seen} */
 
+/* ---------- 计时 ----------
+   每步 1 分钟，第一手不计。走棋方自己的设备说了算，剩余时间随局面发给对方。
+   对方掉线时暂停；自己切走再回来，至少还有 15 秒。 */
+const LIMIT = window.GOMOKU_LIMIT || 60000, BACK = Math.min(15000, LIMIT);
+const posKey = g => [g.s, g.n, g.rev].join(':'), timed = g => !!g && !g.e && !!g.m && !!g.guest && !(g === G && oldPeer());
+/* 对方还开着没有计时功能的旧页面时不限时，等对方刷新 */
+const oldPeer = () => { const p = myColor() && peers.get(host ? G.guest : G.host); return !!p && !(p.d.v >= 2); };
+const c0 = rooms[secret] && rooms[secret].clk;
+const clocks = { online: c0 && typeof c0.k === 'string' && Number.isFinite(c0.left) ? { k: c0.k, left: c0.left, at: Date.now() } : null, local: null };
+let est = { k: '', left: LIMIT, at: 0 };   /* 对方剩余时间的估计，收到对方消息就校准 */
+function spend(name, g, running) {
+  const now = Date.now(), k = posKey(g); let c = clocks[name];
+  if (!c || c.k !== k) c = clocks[name] = { k, left: LIMIT, at: now };
+  const dt = now - c.at; c.at = now;
+  if (running && dt > 0) c.left = dt > 3000 ? Math.max(c.left - dt, Math.min(c.left, BACK)) : c.left - dt;
+  return c.left;
+}
+const theirs = () => { const k = posKey(G); if (est.k !== k) est = { k, left: LIMIT, at: Date.now() }; return est.left - (Date.now() - est.at); };
+const canClaim = () => mode === 'online' && timed(G) && !!myColor() && turn(G) !== myColor() && theirs() <= (opp() ? -5000 : 0);
+const clockView = () => {
+  if (mode === 'local') return timed(L) ? { c: turn(L), left: spend('local', L, false), mine: true } : null;
+  if (!timed(G)) return null; const t = turn(G), me = myColor();
+  return t === me ? (opp() ? { c: t, left: spend('online', G, true), mine: true } : null) : { c: t, left: theirs() };
+};
+function clockTick() {
+  if (timed(G) && turn(G) === myColor() && spend('online', G, !!opp()) <= 0) setG(finish(bump(G, {}), { w: 3 - myColor(), y: 'time' }), true);
+  if (timed(L) && spend('local', L, mode === 'local') <= 0) { L = finish(bump(L, {}), { w: 3 - turn(L), y: 'time' }); store(); render(); }
+  if (canClaim() !== claiming) render(); else paintClock();
+}
+
 const store = () => {
-  rooms[secret] = { host, G, out: announced, t: Date.now() };
+  rooms[secret] = { host, G, out: announced, t: Date.now(), clk: clocks.online };
   const keep = Object.entries(rooms).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 12);
-  try { localStorage.setItem(KEY, JSON.stringify({ pid, mode, L, nums: showNums, snd: sound, last: secret, rooms: Object.fromEntries(keep) })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ pid, mode, L, nums: showNums, snd: sound, zoom, last: secret, rooms: Object.fromEntries(keep) })); } catch {}
 };
 const isHost = () => host;
 const isGuest = () => !host && !!G && G.guest === pid;
@@ -280,10 +321,11 @@ function relay(spec) {
 let net = 'boot', slow = false, lostTimer = 0, settleTimer = 0, lastSent = '', lastQ = 0, chain = Promise.resolve(), bye = null;
 function publish(force) {
   if (!announced || !key) return;
-  const body = { id: pid, tab: TAB, g: myColor() ? G : null, ask, no: refused || null }, j = JSON.stringify(body);
+  const body = { v: 2, id: pid, tab: TAB, g: myColor() ? G : null, ask, no: refused || null }, j = JSON.stringify(body);
   if (!force && j === lastSent) return; lastSent = j;
   chain = chain.then(async () => {
     const q = Math.max(lastQ + 1, Date.now()); lastQ = q + 1;
+    if (timed(G) && turn(G) === myColor()) body.left = Math.round(spend('online', G, !!opp()));
     const now = await seal({ ...body, q }); bye = { b: await seal({ ...body, q: q + 1, bye: 1 }), keep: !!body.g };
     for (const r of relays) r.send(now, !!body.g);
   }).catch(() => {});
@@ -305,12 +347,14 @@ async function heard(bytes, kept) {
   if (o.bye) p.live = false; else if (!kept) { p.live = true; p.seen = Date.now(); }
   if (p.live && !was) { announced = true; publish(true); if (p === opp()) clack(); }
   tick();
+  const c = !kept && !o.bye && Number.isFinite(o.left) && clean(o.g);
+  if (c && G && timed(G) && posKey(c) === posKey(G) && o.id === ((turn(G) === 1) === G.hb ? G.host : G.guest)) { est = { k: posKey(G), left: Math.min(LIMIT, Math.max(0, o.left)), at: Date.now() }; render(); }
 }
 function setG(g, byMe) {
   const before = G; G = g;
   if (ask && (ask.rev !== G.rev || ask.s !== G.s)) ask = null;
-  if (!before || before.m !== G.m) { pick = null; if (before && G.m.length > before.m.length) clack(); }
-  if (byMe) { note = ''; announced = true; }
+  if (!before || before.m !== G.m) { pick = null; if (before && G.m.length > before.m.length) clack(); if (!byMe) follow = true; }
+  note = ''; if (byMe) announced = true;
   store(); publish(); render();
 }
 function tick() {
@@ -332,9 +376,9 @@ async function connect() {
   setTimeout(() => { slow = true; render(); }, 9000);
   setInterval(() => publish(true), 12000);
   setInterval(() => { let ch = 0; for (const p of peers.values()) if (p.live && Date.now() - p.seen > 34000) { p.live = false; ch = 1; } if (ch) render(); }, 4000);
-  const wake = () => { if (document.visibilityState === 'visible') { for (const r of relays) r.poke(); publish(true); } };
+  const wake = () => { if (document.visibilityState !== 'visible') store(); else { for (const r of relays) r.poke(); publish(true); } };
   document.addEventListener('visibilitychange', wake); addEventListener('online', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); });
-  addEventListener('pagehide', () => { if (bye) for (const r of relays) r.send(bye.b, bye.keep); });
+  addEventListener('pagehide', () => { store(); if (bye) for (const r of relays) r.send(bye.b, bye.keep); });
 }
 
 /* ---------- 棋盘绘制 ---------- */
@@ -413,13 +457,24 @@ board.addEventListener('keydown', e => {
   render(); board.setAttribute('aria-label', `第 ${pick % N + 1} 列，第 ${(pick / N | 0) + 1} 行`);
 });
 
+/* 手机竖屏对局时棋盘放大，只需左右滑动；自己落子不动画面，对方落子才滑过去 */
+let follow = true, viewKey = '';
+function reveal() {
+  const w = $('wrap'), g = game(), key = [mode, g ? g.n : 0, w.clientWidth, board.clientWidth].join(), jump = key !== viewKey;
+  if (!jump && !follow) return; viewKey = key; follow = false;
+  if (w.scrollWidth <= w.clientWidth + 2) return;
+  const a = g ? cells(g.m) : [], i = a.length ? a[a.length - 1] : 112, u = board.clientWidth / 608, x = (24 + i % N * C) * u, off = x - w.scrollLeft, edge = 3 * C * u;
+  if (jump || off < edge || off > w.clientWidth - edge) w.scrollTo({ left: x - w.clientWidth / 2, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+addEventListener('resize', () => reveal());
+
 let ac = null;
 addEventListener('pointerdown', () => { if (!ac && sound) try { ac = new AudioContext(); } catch {} }, { capture: true });
-function clack() {
+function clack(quiet) {
   if (!sound || !ac || ac.state !== 'running') return;
   const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(1150, t); o.frequency.exponentialRampToValueAtTime(320, t + .05);
-  v.gain.setValueAtTime(.32, t); v.gain.exponentialRampToValueAtTime(.001, t + .09);
+  v.gain.setValueAtTime(quiet ? .12 : .32, t); v.gain.exponentialRampToValueAtTime(.001, t + .09);
   o.connect(v).connect(ac.destination); o.start(t); o.stop(t + .1);
 }
 
@@ -430,16 +485,26 @@ const bowl = c => {
 };
 const seatEls = [0, 1].map(() => { const d = document.createElement('div'); d.className = 'seat'; $('seats').append(d); return d; });
 function drawSeat(d, s) {
-  if (d.dataset.c !== String(s.c)) { d.dataset.c = s.c; d.innerHTML = bowl(s.c) + '<b></b><small></small><output aria-label="胜局"></output><button class="main" hidden>邀请</button>'; d.lastChild.onclick = () => $(canShare ? 'send' : 'copy').click(); }
+  if (d.dataset.c !== String(s.c)) { d.dataset.c = s.c; d.innerHTML = bowl(s.c) + '<b></b><small></small><output aria-label="胜局"></output><i class="bar"></i><button class="main" hidden>邀请</button>'; d.lastChild.onclick = () => $(canShare ? 'send' : 'copy').click(); }
   d.querySelector('output').hidden = !!s.invite; d.lastChild.hidden = !s.invite;
   d.classList.toggle('on', s.on);
   for (const [q, v] of [['b', s.name], ['small', s.sub], ['output', String(s.score)]]) { const n = d.querySelector(q); if (n.textContent !== v) n.textContent = v; }
 }
-const say = (h, s) => { if ($('head').textContent !== h) $('head').textContent = h; if ($('sub').textContent !== s) $('sub').textContent = s; $('sub').hidden = !s; };
+let headNow = '', claiming = false, beeped = 0;
+const say = (h, s) => { h = headNow || h; if ($('head').textContent !== h) $('head').textContent = h; if ($('sub').textContent !== s) $('sub').textContent = s; $('sub').hidden = !s; };
 const press = (id, v) => $(id).setAttribute('aria-pressed', v);
 const COL = ['', '黑', '白'], canShare = !!navigator.share && matchMedia('(pointer:coarse)').matches;
 const linkUrl = () => location.origin.replace(/^null$/, 'file://') + location.pathname + '#' + secret;
 let shared = '';
+function paintClock() {
+  const v = clockView(), s = v ? Math.max(0, Math.ceil(v.left / 1000)) : 0;
+  for (const d of seatEls) {
+    const on = !!v && d.dataset.c === String(v.c); d.classList.toggle('timed', on); d.classList.toggle('low', on && s <= 10); if (!on) continue;
+    const gone = !v.mine && !online((v.c === 1) === G.hb ? G.host : G.guest), t = s ? (gone ? '离开 ' : '') + s + ' 秒' : '已超时', n = d.querySelector('small');
+    if (n.textContent !== t) n.textContent = t; d.querySelector('.bar').style.transform = `scaleX(${Math.min(1, Math.max(0, v.left / LIMIT))})`;
+  }
+  if (v && v.mine && s <= 5 && s > 0 && s !== beeped) clack(true); beeped = s;
+}
 
 function render() {
   const g = game(), local = mode === 'local', show = {}, off = {}, me = myColor(), t = g && !g.e ? turn(g) : 0;
@@ -454,13 +519,13 @@ function render() {
       name: !s.id ? '空位' : s.me ? '你' : me ? '对方' : COL[s.c] + '方', invite: !s.id && host, sub: !s.id ? (shared ? shared.split('，')[0] : '等朋友来') : `执${COL[s.c]}，` + (!here ? '不在线' : t === s.c ? '该走了' : '在线') }); });
   }
 
-  const res = () => ({ five: '五子连珠', full: '棋盘下满了', resign: '认输', draw: '双方同意和棋' }[g.e.y]);
+  const res = () => ({ five: '五子连珠', full: '棋盘下满了', resign: '认输', draw: '双方同意和棋', time: COL[3 - g.e.w] + '方超时' }[g.e.y]);
   const hint = touch && pick !== null && myTurn() ? '再点一次同一个位置，或按「落子」确认' : '';
   const broken = net === 'lost' ? '连接断开，正在重连。棋局已保存，连上后自动同步' : net === 'boot' ? (slow ? '网络有点慢，还在连接' : '正在连接') : '';
-  if (hint) show.drop = 1;
+  if (hint) show.drop = 1; headNow = hint ? '再点一次落子' : '';
   if (local) {
     if (L.e) { say(L.e.w ? COL[L.e.w] + '方胜' : '和棋', L.e.w ? res() + `，共 ${L.m.length / 2} 手` : res()); show.again = 1; }
-    else { say(`${COL[t]}方走`, hint || (L.m ? `第 ${L.m.length / 2 + 1} 手` : '两个人用这台设备轮流落子，黑先')); show.undo = show.restart = 1; off.undo = off.restart = !L.m; }
+    else { say(`${COL[t]}方走`, hint || (L.m ? `第 ${L.m.length / 2 + 1} 手` : '两个人用这台设备轮流落子，黑先，每步 1 分钟')); show.undo = show.restart = 1; off.undo = off.restart = !L.m; }
   } else if (net === 'bad') say('这个浏览器不能联机', '请换用 Chrome、Safari 或 Edge 打开；同屏模式仍然可以玩');
   else if (!g) {
     if (broken) say('正在连接', slow || net === 'lost' ? broken : '马上就好'); else say(settled ? '等朋友上线' : '正在进入房间', settled ? '对方打开页面后会自动开局，请留着这个页面' : '');
@@ -474,18 +539,21 @@ function render() {
     const here = !!opp();
     if (!me) { say(g.e ? (g.e.w ? COL[g.e.w] + '方胜' : '和棋') : `${COL[t]}方走`, broken || '两个座位都有人了，你在观战'); show.fresh = 1; }
     else if (g.e) {
-      say(!g.e.w ? '和棋' : g.e.w === me ? '你赢了' : '你输了', broken || note || (ask && ask.k === 'again' ? '已邀请对方再来一局' : g.e.y === 'resign' ? (g.e.w === me ? '对方认输' : '你认输了') : res() + `，共 ${g.m.length / 2} 手`) + (here ? '' : '。对方不在线'));
+      say(!g.e.w ? '和棋' : g.e.w === me ? '你赢了' : '你输了', broken || note || (ask && ask.k === 'again' ? '已邀请对方再来一局' : g.e.y === 'resign' ? (g.e.w === me ? '对方认输' : '你认输了') : g.e.y === 'time' ? (g.e.w === me ? '对方超过 1 分钟没走' : '超过 1 分钟没走，判负') : res() + `，共 ${g.m.length / 2} 手`) + (here ? '' : '。对方不在线'));
       show.again = show.fresh = 1; off.again = !here || !!(ask && ask.k === 'again');
     } else {
-      say(t === me ? '轮到你走' : '等对方落子', hint || broken || note || (ask ? { undo: '已请求悔棋，等对方回应', draw: '已提出和棋，等对方回应' }[ask.k] : here ? `你执${COL[me]}，第 ${g.m.length / 2 + 1} 手` : '对方不在线，回来后会看到最新局面'));
+      say(t === me ? '轮到你走' : '等对方落子', hint || broken || note || (ask ? { undo: '已请求悔棋，等对方回应', draw: '已提出和棋，等对方回应' }[ask.k] : here ? `你执${COL[me]}，第 ${g.m.length / 2 + 1} 手，` + (oldPeer() ? '对方刷新页面后开始限时' : g.m ? '每步 1 分钟' : '落子后开始计时，每步 1 分钟') : t === me ? '对方不在线，先不计时，你可以慢慢走' : '对方不在线，回来后会看到最新局面'));
       if (g.m) { show.undo = show.draw = show.resign = 1; off.undo = !here || !!ask || !canUndo(g, me); off.draw = !here || !!ask; }
       else show.swap = host;
       show.fresh = !here;
     }
   }
   const o = !local && me ? oppAsk() : null, asking = o && !(o.k === 'again' && ask && ask.k === 'again');
-  $('askBox').hidden = !asking;
-  if (asking) { const s = { undo: '对方想悔棋', draw: '对方提议和棋', again: '对方想再来一局，黑白互换' }[o.k]; if ($('askText').textContent !== s) $('askText').textContent = s; if (o.k === 'again') show.again = 0; }
+  claiming = canClaim();
+  $('askBox').hidden = !asking && !claiming;
+  const ask3 = asking ? [{ undo: '对方想悔棋', draw: '对方提议和棋', again: '对方想再来一局，黑白互换' }[o.k], '同意', '不同意'] : ['对方超过 1 分钟没走', '判对方负', '再等一分钟'];
+  if (asking || claiming) ['askText', 'yes', 'no'].forEach((id, k) => { if ($(id).textContent !== ask3[k]) $(id).textContent = ask3[k]; });
+  if (asking && o.k === 'again') show.again = 0;
 
   $('link').hidden = !show.copy; if (show.copy) $('link').value = linkUrl();
   $('copy').classList.toggle('main', !canShare);
@@ -494,7 +562,9 @@ function render() {
   $('dot').hidden = !(local && mineNow);
   document.title = mineNow && document.hidden ? '轮到你走 - 五子棋' : '五子棋';
   board.classList.toggle('play', myTurn());
-  drawStones(g); drawMarks(g);
+  const big = zoom && !!g && !g.e && (local || !!g.guest);
+  $('app').classList.toggle('zoom', big); $('zoom').hidden = !(!!g && !g.e && (local || !!g.guest)); $('zoom').textContent = zoom ? '看全盘' : '放大';
+  drawStones(g); drawMarks(g); paintClock(); reveal();
 }
 document.addEventListener('visibilitychange', () => render());
 
@@ -505,6 +575,7 @@ const go = s => { store(); history.replaceState(null, '', '#' + s); location.rel
 
 $('mOnline').onclick = () => { mode = 'online'; pick = null; store(); render(); };
 $('mLocal').onclick = () => { mode = 'local'; pick = null; store(); render(); };
+$('zoom').onclick = () => { zoom = !zoom; viewKey = ''; store(); render(); };
 $('nums').onclick = () => { showNums = !showNums; store(); render(); };
 $('snd').onclick = () => { sound = !sound; store(); render(); };
 const openRoom = () => { announced = true; store(); publish(); };
@@ -531,15 +602,16 @@ twice('resign', '再点一次认输', () => { if (G && !G.e) setG(finish(bump(G,
 twice('restart', '再点一次清空', () => { L = nextRound(L, false); store(); render(); });
 twice('fresh', '再点一次离开', () => { const s = rnd(14); rooms[s] = { host: true, t: Date.now() + 1 }; go(s); }, () => !!myColor() && !G.e);
 $('yes').onclick = () => {
-  const o = oppAsk(); if (!o) return;
+  const o = oppAsk(); if (!o) { if (canClaim()) setG(finish(bump(G, {}), { w: myColor(), y: 'time' }), true); return; }
   if (o.k === 'undo') { const c = 3 - myColor(); if (canUndo(G, c)) setG(takeBack(G, c), true); }
   else if (o.k === 'draw') { if (!G.e) setG(finish(bump(G, {}), { w: 0, y: 'draw' }), true); }
   else request('again');
 };
-$('no').onclick = () => { const o = oppAsk(); if (o) { refused = o.t; publish(); render(); } };
+$('no').onclick = () => { const o = oppAsk(); if (o) { refused = o.t; publish(); } else est = { k: posKey(G), left: LIMIT, at: Date.now() }; render(); };
 /* 在同一个标签页里粘贴了别的房间链接 */
 addEventListener('hashchange', () => { const s = location.hash.slice(1); if (okSecret(s) && s !== secret) location.reload(); });
 
+setInterval(clockTick, 250);
 store(); render(); connect().catch(() => { net = 'bad'; render(); });
 }
 </script>
